@@ -30,7 +30,7 @@
 1. 導入店舗専用の新しいSupabaseプロジェクトを作成します。
 2. そのプロジェクトのSQL Editorで `supabase-schema.sql` を実行します。
 3. `store-config.js` を編集します。
-4. 導入店舗専用のURLへ、このフォルダ内のファイル一式を公開します。
+4. Supabaseのpublishable keyを設定し、`node scripts/build-site.cjs --production` が出力したディレクトリを店舗専用URLに公開します。GitHub Pagesは公開ソースをGitHub Actionsに設定し、`Publish Drink Relay` ワークフローを使います。
 5. 受付・バー・各端末で同じURLを開き、バー端末では開店時にベルの試聴ボタンを1回押します。
 
 `store-config.js` の設定例:
@@ -51,6 +51,8 @@ window.DRINK_RELAY_STORE_CONFIG = Object.freeze({
 
 現在店舗と同じSupabase URL・キーは絶対に設定しないでください。同じURLへ複数店舗を接続すると注文が混ざります。
 
+ローカルで本番Supabaseに接続せず画面を確認する場合は、`node scripts/build-site.cjs --demo` の出力先をWebサーバーのルートとして使用します。
+
 ## 独立確認チェック
 
 - 店舗ごとに別のSupabaseプロジェクトを使っている
@@ -65,7 +67,7 @@ window.DRINK_RELAY_STORE_CONFIG = Object.freeze({
 
 ## セキュリティ上の注意
 
-同梱の `supabase-schema.sql` は導入を簡単にするため、URLと公開キーを持つ端末から広く読み書きできる構成です。店舗ごとにプロジェクトを分離することで店舗間の混在は防げますが、一般販売前にはスタッフ認証、店舗ID、端末権限、管理画面の保護、監査ログ、バックアップを追加してください。
+`supabase-schema.sql` は匿名アクセスを遮断します。スタッフ認証と許可リストを有効にするには、上記のセキュリティ更新を導入し、店舗ごとのSupabaseで権限を確認してください。
 
 `service_role` キーはブラウザに設定しないでください。ブラウザへ設定するのはpublishable keyまたはanon public keyだけです。
 

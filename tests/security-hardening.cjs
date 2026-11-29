@@ -48,5 +48,14 @@ assert.match(index, /Content-Security-Policy/);
 assert.doesNotMatch(index, /supabase-js@2"/);
 assert.doesNotMatch(index, /lucide@latest/);
 
+for (const name of ['index.html', 'password-reset.html', 'unlimited-customer.html', 'unlimited-location.html']) {
+  const externalScripts = [...read(name).matchAll(/<script\b[^>]*\bsrc="https:\/\/[^"]+"[^>]*>/g)];
+  assert.equal(externalScripts.length, name === 'index.html' ? 3 : 1, name);
+  for (const [tag] of externalScripts) {
+    assert.match(tag, /\bintegrity="sha384-[A-Za-z0-9+/]{64}"/, name);
+    assert.match(tag, /\bcrossorigin="anonymous"/, name);
+  }
+}
+
 console.log('PASS staff auth gate, deny-by-default SQL, secured unlimited gateway, server validation, and browser hardening');
 
