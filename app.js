@@ -2697,7 +2697,7 @@
       <div class="order-edit-summary-meta">
         <span>${escapeHtml(formatTime(order.created_at))}</span>
       </div>
-      ${order.notes ? `<div class="order-edit-summary-note">${escapeHtml(order.notes)}</div>` : ""}
+      ${order.notes ? `<div class="order-edit-summary-note">${highlightOrderOptions(order.notes)}</div>` : ""}
     `;
   }
 
@@ -2908,10 +2908,10 @@
       : "";
     const note = displayOrderNote(order.notes);
     const noteHtml = note.isOptions
-      ? note.text.split(" / ").map((choice) => /^hot$/i.test(choice)
-        ? `<span class="order-option-hot">${escapeHtml(choice)}</span>`
-        : escapeHtml(choice)).join(" / ")
-      : escapeHtml(note.text);
+      ? escapeHtml(note.text)
+      : note.optionText
+        ? `${escapeHtml(note.prefix)}<span class="order-option-values">${escapeHtml(note.optionText)}</span>`
+        : escapeHtml(note.text);
     const isCanceled = order.status === "canceled";
     const interactionLabel = isCompleting
       ? `${order.drink_name}を提供済みにしています。もう一度タップすると取り消します`
@@ -2949,7 +2949,12 @@
 
   function displayOrderNote(notes) {
     const text = String(notes || "").trim();
-    if (!/^オプション\s*[:：]/.test(text)) return { text, isOptions: false };
+    if (!/^オプション\s*[:：]/.test(text)) {
+      const separatorIndex = /^飲み放題\s*[:：]/.test(text) ? text.indexOf(" / ") : -1;
+      return separatorIndex >= 0
+        ? { text, isOptions: false, prefix: text.slice(0, separatorIndex + 3), optionText: text.slice(separatorIndex + 3) }
+        : { text, isOptions: false };
+    }
 
     const choices = text
       .replace(/^オプション\s*[:：]\s*/, "")
@@ -2961,6 +2966,18 @@
       .filter(Boolean);
 
     return { text: choices.join(" / "), isOptions: true };
+  }
+
+  function highlightOrderOptions(notes) {
+    const text = String(notes || "").trim();
+    const optionPrefix = text.match(/^オプション\s*[:：]\s*/);
+    if (optionPrefix) {
+      return `${escapeHtml(optionPrefix[0])}<span class="order-option-values">${escapeHtml(text.slice(optionPrefix[0].length))}</span>`;
+    }
+    const note = displayOrderNote(text);
+    return note.optionText
+      ? `${escapeHtml(note.prefix)}<span class="order-option-values">${escapeHtml(note.optionText)}</span>`
+      : escapeHtml(text);
   }
 
   function openAlcoholManual(orderId, trigger) {

@@ -2386,13 +2386,11 @@ button:focus-visible {
   overflow-wrap: anywhere;
 }
 
-.order-option-note {
-  color: #1769aa;
-  font-weight: 800;
-}
-
-.order-option-hot {
+#barOrders .order-option-note,
+#barOrders .order-option-values,
+#orderEditSummary .order-option-values {
   color: #dc2626;
+  font-weight: 800;
 }
 
 .order-side {
