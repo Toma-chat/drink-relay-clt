@@ -2950,7 +2950,8 @@
   function displayOrderNote(notes) {
     const text = String(notes || "").trim();
     if (!/^オプション\s*[:：]/.test(text)) {
-      const separatorIndex = /^飲み放題\s*[:：]/.test(text) ? text.indexOf(" / ") : -1;
+      const isPlanNote = /^飲み放題\s*[:：]/.test(text) || /^Warmup\s*\//i.test(text);
+      const separatorIndex = isPlanNote ? text.indexOf(" / ") : -1;
       return separatorIndex >= 0
         ? { text, isOptions: false, prefix: text.slice(0, separatorIndex + 3), optionText: text.slice(separatorIndex + 3) }
         : { text, isOptions: false };
