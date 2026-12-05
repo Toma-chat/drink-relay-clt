@@ -2752,7 +2752,12 @@ window.DRINK_RELAY_INITIAL_SETTINGS = Object.freeze({
         item("sparkling-water", "炭酸水", 600, "default", [option("ice", "氷", ["氷あり", "氷なし"], true)]),
         item("green-tea", "緑茶", 600, "default", [ice, hot]),
         item("item-1783049172799", "烏龍茶", 600, "default", [ice, hot]),
-        item("item-1783049181927", "紅茶", 600, "default", [ice, hot]),
+        item("item-1783049181927", "紅茶", 600, "default", [
+          ice,
+          hot,
+          option("milk", "ミルク", ["ミルクあり", "ミルクなし"]),
+          option("sugar", "砂糖", ["砂糖あり", "砂糖なし"]),
+        ]),
         item("item-1783049320701", "ジャスミン茶", 600, "default", [hot, ice]),
         item("item-1783049326313", "梅昆布茶", 600, "default"),
         item("item-1783049632280", "ペリエ", 700, "default"),
