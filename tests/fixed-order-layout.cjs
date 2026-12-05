@@ -81,6 +81,14 @@ const {chromium}=require(path.join(process.env.TEMP,'clt-fixed-order-test/node_m
  assert.ok(short.firstLocationVisible,JSON.stringify(short));
  assert.match(full.delivery,/リング A卓 3番席/);
  await page.screenshot({path:path.join(process.env.TEMP,'clt-fixed-order-landscape.png')});
+ await click('.fixed-cart-row [data-fixed-custom]');
+ assert.equal(await page.locator('#fixedCustomDialog').evaluate(dialog=>dialog.open),true);
+ await page.mouse.click(2,2);
+ assert.equal(await page.locator('#fixedCustomDialog').evaluate(dialog=>dialog.open),false,'backdrop closes custom window');
+ await click('.fixed-cart-row [data-fixed-location-entry]');
+ assert.equal(await page.locator('#fixedLocationDialog').evaluate(dialog=>dialog.open),true);
+ await page.mouse.click(2,2);
+ assert.equal(await page.locator('#fixedLocationDialog').evaluate(dialog=>dialog.open),false,'backdrop closes location window');
  await page.setViewportSize({width:390,height:844});
  const mobile=await page.evaluate(()=>({
   nav:getComputedStyle(document.querySelector('.fixed-mobile-nav')).display,

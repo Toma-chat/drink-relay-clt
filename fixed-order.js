@@ -7,6 +7,11 @@
   const RECENT_LOCATION_LIMIT = 3;
   const AUTO_OPEN_CUSTOM_ITEM_IDS = new Set(['item-1783049570152']);
   const TARGETS = {ring:'リング',tournament:'トナメ',casino:'カジノ',bar:'バー'};
+  const isBackdropTap = (dialog,event) => {
+    if(event.target!==dialog)return false;
+    const rect=dialog.getBoundingClientRect();
+    return event.clientX<rect.left || event.clientX>rect.right || event.clientY<rect.top || event.clientY>rect.bottom;
+  };
   class FixedOrder {
     constructor(form, api) {
       this.form = form; this.api = api; this.active = 'popular'; this.page = 0;
@@ -273,6 +278,7 @@
       if(!dialog) {
         dialog=document.createElement('dialog');dialog.id='fixedCustomDialog';dialog.className='fixed-custom-dialog';document.body.append(dialog);
         dialog.addEventListener('click',event=>{
+          if(isBackdropTap(dialog,event)) {dialog.close();this.renderCart();return;}
           const button=event.target.closest('button');if(!button)return;
           if(button.hasAttribute('data-fixed-custom-close')) {dialog.close();this.renderCart();return;}
           if(!button.hasAttribute('data-fixed-option-choice'))return;
@@ -314,6 +320,7 @@
       if(!dialog) {
         dialog=document.createElement('dialog');dialog.id='fixedLocationDialog';dialog.className='fixed-location-dialog';document.body.append(dialog);
         dialog.addEventListener('click',event=>{
+          if(isBackdropTap(dialog,event)) {dialog.close();return;}
           const button=event.target.closest('button');if(!button)return;
           if(button.hasAttribute('data-location-close')) {dialog.close();return;}
           const entry=this.api.cart().find(x=>x.id===this.locationEdit?.id);
