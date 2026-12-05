@@ -105,3 +105,72 @@ main:has(#view-reception.active:not(.fixed-management-open)) {padding:8px max(10
  .fixed-mobile-nav [data-mobile-summary] {font-size:13px}
  .fixed-custom-dialog {padding:18px;max-height:80dvh}
 }
+
+/* The delivery, payment, and send controls stay reachable in a landscape viewport. */
+.fixed-cart {overflow:hidden}
+.fixed-delivery,.fixed-payment,.fixed-cart-footer,.fixed-cart h2 {flex:none}
+.fixed-delivery {min-height:0;max-height:45%;overflow:auto;overscroll-behavior:contain}
+.fixed-cart-items {flex:1;min-height:0}
+.fixed-delivery-summary {display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 8px;margin-bottom:6px;line-height:1.25}
+.fixed-delivery-summary span {font-size:12px;color:#57534e}
+.fixed-delivery-summary strong {font-size:15px;color:#7c2d12;overflow-wrap:anywhere}
+.fixed-choice-label {display:block;margin:6px 0 4px;font-size:14px;font-weight:800;line-height:1.2}
+.fixed-choice-label small {font-size:12px;font-weight:600;color:#57534e}
+.fixed-choice-grid {display:grid;gap:5px}
+.fixed-target-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+.fixed-table-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+.fixed-seat-grid {grid-template-columns:repeat(5,minmax(0,1fr))}
+.fixed-payment-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+.fixed-method-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+.fixed-choice {display:flex;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:44px;padding:4px 3px;border:1.5px solid #a8a29e;border-radius:8px;background:#fff;color:#292524;font:inherit;font-size:13px;font-weight:700;line-height:1.1;text-align:center;overflow-wrap:anywhere;touch-action:manipulation}
+.fixed-choice.selected {border:3px solid #c2410c;background:#fff0df;color:#7c2d12;box-shadow:inset 0 0 0 1px #fff}
+.fixed-choice-check {display:inline-block;flex:none;min-width:11px;font-weight:900}
+.fixed-choice:focus-visible,.fixed-location-toggle:focus-visible,.fixed-cup-summaries button:focus-visible {outline:3px solid #2563eb;outline-offset:1px}
+.fixed-location-toggle {width:100%;min-height:44px;margin-top:5px;border:1px solid #d6d3d1;border-radius:8px;background:#fafaf9;color:#44403c;font:inherit;font-size:13px;font-weight:700}
+.fixed-cup-summaries {display:grid;gap:4px;margin:5px 0}
+.fixed-cart-row>div:first-child {flex-direction:row;align-items:baseline;justify-content:space-between;gap:5px}
+.fixed-cart-row>div:first-child span {flex:none;font-size:13px;white-space:nowrap}
+.fixed-cup-summaries button {display:flex;align-items:center;justify-content:space-between;gap:5px;min-height:44px;width:100%;padding:4px 7px;border:1px solid #d6d3d1;border-radius:8px;background:#fafaf9;color:#292524;text-align:left;font:inherit;font-size:13px;line-height:1.15;touch-action:manipulation}
+.fixed-cup-summaries button strong {flex:none;color:#9a3412;font-size:12px;white-space:nowrap}
+.fixed-required-warning,.fixed-custom-missing {margin:5px 0;padding:6px 8px;border:2px solid #b91c1c;border-radius:7px;background:#fef2f2;color:#991b1b;font-weight:700;font-size:13px}
+.fixed-payment {display:block}
+.fixed-payment .fixed-choice-label:first-child {margin-top:0}
+.fixed-cart-footer {display:grid;gap:5px;padding-top:5px;border-top:1px solid #e7e5e4}
+.fixed-cart-footer .fixed-total {text-align:right;font-size:21px}
+.fixed-cart-footer [data-fixed-status] {max-height:35px;overflow:auto;color:#991b1b}
+.fixed-footer-actions {display:grid;grid-template-columns:1fr 1.15fr;gap:6px}
+.fixed-footer-actions button {min-height:50px;padding:5px;border:1px solid #fdba74;border-radius:9px;background:#fff7ed;color:#9a3412;font:inherit;font-size:15px;font-weight:800;touch-action:manipulation}
+.fixed-footer-actions [data-fixed-send] {border-color:#ea580c;background:#ea580c;color:#fff;font-size:17px}
+.fixed-cart[data-state="complete"] .fixed-footer-actions [data-fixed-send] {border-color:#15803d;background:#15803d}
+.fixed-custom-dialog,.fixed-location-dialog {width:min(650px,calc(100% - 24px));max-height:85dvh;box-sizing:border-box;padding:18px;border:1px solid #d6d3d1;border-radius:16px;overflow:auto}
+.fixed-custom-dialog::backdrop,.fixed-location-dialog::backdrop {background:#0008}
+.fixed-custom-dialog h2,.fixed-location-dialog h2 {margin:0 0 12px;font-size:22px}
+.fixed-option-group {margin:10px 0;padding:8px;border:1px solid #d6d3d1;border-radius:10px}
+.fixed-option-group.is-missing {border:2px solid #b91c1c}
+.fixed-option-group legend {padding:0 4px;font-size:17px;font-weight:800}
+.fixed-option-badge {padding:2px 5px;border-radius:5px;background:#f5f5f4;font-size:12px;color:#57534e}
+.fixed-option-group.is-missing .fixed-option-badge {background:#fee2e2;color:#991b1b}
+.fixed-option-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+.fixed-option-grid .fixed-choice,.fixed-location-dialog .fixed-choice {min-height:50px;font-size:15px}
+.fixed-cup-grid {grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:8px}
+.fixed-location-current {margin:4px 0 10px;font-size:16px;font-weight:800;color:#7c2d12}
+.fixed-free-seat {display:grid;gap:5px;margin:10px 0;font-size:14px;font-weight:700}
+.fixed-free-seat input {min-height:48px;padding:6px 9px;border:1px solid #a8a29e;border-radius:8px;font:inherit;font-size:16px}
+.fixed-dialog-close {width:100%;min-height:50px;margin-top:10px;border:0;border-radius:9px;background:#ea580c;color:white;font:inherit;font-size:17px;font-weight:800}
+@media (max-height:710px) and (min-width:850px) {
+ .fixed-cart {gap:4px}
+ .fixed-delivery {max-height:39%}
+ .fixed-method-grid {grid-template-columns:repeat(5,minmax(0,1fr))}
+ .fixed-method-grid .fixed-choice {font-size:12px}
+ .fixed-choice-label {margin:4px 0 3px}
+ .fixed-delivery-summary {margin-bottom:3px}
+ .fixed-footer-actions button {min-height:46px}
+}
+@media (min-width:1000px) { .fixed-order-form {grid-template-columns:minmax(0,1fr) 350px} }
+@media (max-width:600px) {
+ .fixed-cart {overflow-y:auto}
+ .fixed-delivery {max-height:none;overflow:visible}
+ .fixed-cart-items {flex:none;overflow:visible}
+ .fixed-cart-footer {position:sticky;bottom:0;z-index:1;background:#fff;padding-bottom:5px}
+ .fixed-option-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+}

@@ -5,28 +5,34 @@
   const PAGE_SIZE = 10;
   const JUICE_PAGE_SIZE = 15;
   const AUTO_OPEN_CUSTOM_ITEM_IDS = new Set(['item-1783049570152']);
-  const TARGETS = {ring:'リング',tournament:'トナメ',casino:'カジノ',bar:'バーカウンター'};
+  const TARGETS = {ring:'リング',tournament:'トナメ',casino:'カジノ',bar:'バー'};
   class FixedOrder {
     constructor(form, api) {
       this.form = form; this.api = api; this.active = 'popular'; this.page = 0;
       this.categoryPage = 0; this.cartPage = 0; this.popular = []; this.loading = false;
       this.status = ''; this.busy = false; this.batch = null; this.undo = [];
+      this.deliveryExpanded = true; this.validationError = '';
       form.classList.add('fixed-order-form');
       const destination = form.querySelector('.first-group');
       const oldActions = form.querySelector('.form-actions'); oldActions.hidden = true;
       this.panel = document.createElement('aside'); this.panel.className = 'fixed-cart';
       this.panel.setAttribute('aria-label', '現在の注文内容');
       this.panel.innerHTML = `<h2>現在の注文 <span data-fixed-count aria-live="polite">0杯</span></h2>
+        <section class="fixed-delivery" aria-label="次に追加する杯の届け先">
+          <input name="fixedTarget" type="hidden"><input name="fixedTable" type="hidden"><input name="fixedSeat" type="hidden">
+          <div data-fixed-delivery></div>
+        </section>
         <div data-fixed-cart class="fixed-cart-items"></div><div data-fixed-cart-pages class="fixed-pages"></div>
-        <div class="fixed-delivery"></div>
-        <div class="fixed-location"><label>テーブル<select name="fixedTable"><option value="">未選択</option></select></label>
-          <label>席番号<select name="fixedSeat"><option value="">指定なし</option>${api.seats.map(x=>`<option>${esc(x)}</option>`).join('')}</select></label></div>
-        <div class="fixed-payment"><label>会計<select name="fixedPayment"><option value="paid">徴収済み</option><option value="uncollected">未徴収</option></select></label>
-          <label>支払方法<select name="fixedMethod">${Object.entries(api.paymentLabels).map(([id,label])=>`<option value="${esc(id)}">${esc(label)}</option>`).join('')}</select></label></div>
-        <div class="fixed-total" data-fixed-total>合計 ${yen(0)}</div>
-        <p data-fixed-status role="status" aria-live="polite"></p>
-        <button type="button" data-fixed-undo>直前の商品を取り消す</button>
-        <button type="submit" data-fixed-send>注文送信</button>`;
+        <section class="fixed-payment" aria-label="会計">
+          <input name="fixedPayment" type="hidden" value="paid"><input name="fixedMethod" type="hidden" value="cash">
+          <div data-fixed-payment></div>
+        </section>
+        <div class="fixed-cart-footer">
+          <div class="fixed-total" data-fixed-total>合計 ${yen(0)}</div>
+          <p data-fixed-status role="status" aria-live="polite"></p>
+          <div class="fixed-footer-actions"><button type="button" data-fixed-undo>直前の商品を取り消す</button>
+          <button type="submit" data-fixed-send>注文送信</button></div>
+        </div>`;
       form.append(this.panel);
       this.mobileNav = document.createElement('nav');
       this.mobileNav.className = 'fixed-mobile-nav';
@@ -37,10 +43,6 @@
       this.panel.id = 'fixedOrderCart';
       this.mobileNav.querySelector('[data-fixed-screen="cart"]').setAttribute('aria-controls', this.panel.id);
       destination.classList.add('fixed-legacy-destination');
-      const delivery=this.panel.querySelector('.fixed-delivery');
-      delivery.innerHTML=`<label>追加する杯の届け先<select name="fixedTarget">${Object.entries(TARGETS).map(([id,label])=>`<option value="${id}">${label}</option>`).join('')}</select></label>`;
-      delivery.innerHTML+='<select name="fixedTable" hidden><option value="">指定なし</option></select><input name="fixedSeat" type="hidden" value="">';
-      this.panel.querySelector('.fixed-location').remove();
       this.panel.append(destination);
       this.form.elements.fixedTarget.value=TARGETS[this.form.elements.target.value]?this.form.elements.target.value:'ring';
       const toggle = document.getElementById('fixedActivationToggle');
@@ -54,7 +56,6 @@
         });
       }
       form.addEventListener('click', e => this.click(e));
-      form.addEventListener('change', e => this.change(e));
       window.addEventListener('focus',()=>this.refreshPopular());
       window.addEventListener('resize',()=>this.render());
       this.timer = window.setInterval(()=>this.refreshPopular(),60000);
@@ -122,15 +123,20 @@
       const cart=this.api.cart(); const total=Math.ceil(cart.length/2); this.cartPage=Math.min(this.cartPage,Math.max(0,total-1));
       this.panel.querySelector('[data-fixed-cart]').innerHTML=cart.slice(this.cartPage*2,this.cartPage*2+2).map(x=>{
         const product=this.find(x.menu_item_id)?.item;
-        const missing=(product?.optionGroups || []).some(g=>g.required && !x.fixedOptions?.[g.id]);
+        const missing=(product?.optionGroups || []).filter(g=>g.required && !g.choices.includes(x.fixedOptions?.[g.id]));
+        const locations=Array.from({length:x.quantity},(_,index)=>x.locations?.[index] || {target:x.target,tableNo:'',seatNo:''});
+        const sameLocation=locations.every(location=>this.locationLabel(location)===this.locationLabel(locations[0]));
+        const visibleLocations=sameLocation?[locations[0]]:locations;
         return `<section class="fixed-cart-row"><div><strong>${esc(x.drink_name)}</strong><span>${x.quantity}杯 · ${yen(x.price*x.quantity)}</span></div>
-          <div class="fixed-row-actions"><button type="button" data-fixed-qty="${esc(x.id)}" data-step="-1" aria-label="${esc(x.drink_name)}を減らす">−</button>
-          <button type="button" data-fixed-qty="${esc(x.id)}" data-step="1" aria-label="${esc(x.drink_name)}を増やす" ${x.quantity>=20?'disabled':''}>＋</button>
-          <button type="button" data-fixed-custom="${esc(x.id)}">${missing?'必須を選択':'カスタム'}</button></div>
-          <div class="fixed-cup-delivery">${Array.from({length:x.quantity},(_,index)=>{
-            const loc=x.locations?.[index] || {target:x.target,tableNo:'',seatNo:''};
-            return `<div class="fixed-cup"><span>${index+1}杯目</span><label>届け先<select data-cup-field="target" data-entry="${esc(x.id)}" data-cup="${index}">${Object.entries(TARGETS).map(([id,label])=>`<option value="${id}" ${loc.target===id?'selected':''}>${label}</option>`).join('')}</select></label><label>卓（任意）<select data-cup-field="tableNo" data-entry="${esc(x.id)}" data-cup="${index}"><option value="">指定なし</option>${this.api.tables(loc.target).map(t=>`<option ${loc.tableNo===t?'selected':''}>${esc(t)}</option>`).join('')}</select></label><label>席（任意）<input data-cup-field="seatNo" data-entry="${esc(x.id)}" data-cup="${index}" value="${esc(loc.seatNo)}" inputmode="numeric" maxlength="12" placeholder="任意"></label></div>`;
-          }).join('')}</div><small>${esc(x.selected_options.join(' / ') || '通常')}</small></section>`;
+          <div class="fixed-cup-summaries">${visibleLocations.map((loc,index)=>{
+            return `<button type="button" data-fixed-location-entry="${esc(x.id)}" data-cup="${index}" aria-label="${esc(x.drink_name)} ${sameLocation&&x.quantity>1?'各杯':`${index+1}杯目`}の届け先変更" ${this.batch?'disabled':''}>
+              <span>${!sameLocation?`${index+1}杯目 · `:''}${esc(this.locationLabel(loc))}</span><strong>届け先変更</strong></button>`;
+          }).join('')}</div>
+          ${missing.length?`<p class="fixed-required-warning">必須：${esc(missing.map(g=>g.label).join('・'))}を選択してください</p>`:''}
+          <div class="fixed-row-actions"><button type="button" data-fixed-qty="${esc(x.id)}" data-step="-1" aria-label="${esc(x.drink_name)}を減らす" ${this.batch?'disabled':''}>−</button>
+          <button type="button" data-fixed-qty="${esc(x.id)}" data-step="1" aria-label="${esc(x.drink_name)}を増やす" ${x.quantity>=20||this.batch?'disabled':''}>＋</button>
+          <button type="button" data-fixed-custom="${esc(x.id)}" ${this.batch?'disabled':''}>${missing.length?'必須を選択':'カスタム'}</button></div>
+          <small>${esc(x.selected_options.join(' / ') || '通常')}</small></section>`;
       }).join('') || '<p class="fixed-empty">中央の商品をタップして追加</p>';
       this.panel.querySelector('[data-fixed-cart-pages]').innerHTML=total>1?this.pages('cart',this.cartPage,total):'';
       this.panel.querySelector('[data-fixed-count]').textContent=`${cart.reduce((n,x)=>n+x.quantity,0)}杯`;
@@ -140,17 +146,46 @@
       this.panel.querySelector('[data-fixed-send]').textContent=this.busy?'送信中…':this.status==='complete'?'送信しました':this.batch?'同じ注文を再送信':'注文送信';
       this.panel.querySelector('[data-fixed-undo]').disabled=!this.undo.length || !!this.batch;
       this.panel.dataset.state=this.status;
-      this.panel.querySelector('[data-fixed-status]').textContent=this.status==='failed'?'送信結果を確認できません。同じ注文を再送信できます（重複しません）。':this.status==='complete'?'送信しました':this.busy?'送信中…':'';
-      this.updateDelivery();
+      this.panel.querySelector('[data-fixed-status]').textContent=this.status==='failed'?'送信結果を確認できません。同じ注文を再送信できます（重複しません）。':this.status==='complete'?'送信しました':this.busy?'送信中…':this.validationError;
+      this.renderDelivery(); this.renderPayment();
     }
-    updateDelivery() {
-      this.panel.querySelectorAll('input,select').forEach(x=>{x.disabled=!!this.batch;});
-      const target=this.form.elements.fixedTarget.value;
-      const table=this.form.elements.fixedTable, old=table.value;
-      table.innerHTML='<option value="">未選択</option>'+this.api.tables(target).map(x=>`<option>${esc(x)}</option>`).join(''); table.value=old;
-      table.disabled=target==='bar'; this.form.elements.fixedSeat.disabled=['bar','cast'].includes(target);
-      this.form.elements.fixedMethod.disabled=this.form.elements.fixedPayment.value==='paid';
-      this.panel.querySelectorAll('input,select').forEach(x=>{if(this.batch)x.disabled=true;});
+    locationLabel(location) {
+      const target=TARGETS[location.target] || TARGETS.ring;
+      return location.target==='bar' ? target : `${target} ${location.tableNo?`${location.tableNo}卓`:'卓指定なし'} ${location.seatNo?`${location.seatNo}番席`:'席指定なし'}`;
+    }
+    currentDelivery() {
+      return {target:this.form.elements.fixedTarget.value,tableNo:this.form.elements.fixedTable.value,seatNo:this.form.elements.fixedSeat.value};
+    }
+    setDelivery(location) {
+      this.form.elements.fixedTarget.value=location.target;
+      this.form.elements.fixedTable.value=location.target==='bar'?'':location.tableNo || '';
+      this.form.elements.fixedSeat.value=location.target==='bar'||!location.tableNo?'':location.seatNo || '';
+      this.renderDelivery();
+    }
+    choiceButtons(attribute, choices, selected, locked=false) {
+      return choices.map(([value,label])=>{
+        const active=String(value)===String(selected);
+        return `<button type="button" class="fixed-choice${active?' selected':''}" data-${attribute}="${esc(value)}" aria-pressed="${active}" ${locked?'disabled':''}><span class="fixed-choice-check" aria-hidden="true">${active?'✓':''}</span>${esc(label)}</button>`;
+      }).join('');
+    }
+    renderDelivery() {
+      const location=this.currentDelivery(),target=location.target,locked=!!this.batch;
+      const tables=this.api.tables(target);
+      const tableChoices=[['','指定なし'],...tables.map(value=>[value,`${value}卓`])];
+      const seatChoices=[['','指定なし'],...this.api.seats.map(value=>[value,`${value}番`])];
+      this.panel.querySelector('[data-fixed-delivery]').innerHTML=`<div class="fixed-delivery-summary"><span>次に追加する杯の届け先</span><strong>${esc(this.locationLabel(location))}</strong></div>
+        <div class="fixed-choice-grid fixed-target-grid" role="group" aria-label="届け先">${this.choiceButtons('fixed-target',Object.entries(TARGETS),target,locked)}</div>
+        ${target==='bar'?'':`<button type="button" class="fixed-location-toggle" data-fixed-location-toggle aria-expanded="${this.deliveryExpanded}" ${locked?'disabled':''}>${this.deliveryExpanded?'卓・席の候補を閉じる':'卓・席を変更'}</button>
+          ${this.deliveryExpanded?`<div class="fixed-delivery-choices"><span class="fixed-choice-label">卓 <small>任意</small></span>
+            <div class="fixed-choice-grid fixed-table-grid" role="group" aria-label="卓">${this.choiceButtons('fixed-table',tableChoices,location.tableNo,locked)}</div>
+            ${location.tableNo?`<span class="fixed-choice-label">席 <small>任意</small></span>
+              <div class="fixed-choice-grid fixed-seat-grid" role="group" aria-label="席">${this.choiceButtons('fixed-seat',seatChoices,location.seatNo,locked)}</div>`:''}</div>`:''}`}`;
+    }
+    renderPayment() {
+      const payment=this.form.elements.fixedPayment.value,method=this.form.elements.fixedMethod.value,locked=!!this.batch;
+      this.panel.querySelector('[data-fixed-payment]').innerHTML=`<span class="fixed-choice-label">会計</span>
+        <div class="fixed-choice-grid fixed-payment-grid" role="group" aria-label="会計">${this.choiceButtons('fixed-payment',[['paid','徴収済み'],['uncollected','未徴収']],payment,locked)}</div>
+        ${payment==='uncollected'?`<span class="fixed-choice-label">支払方法</span><div class="fixed-choice-grid fixed-method-grid" role="group" aria-label="支払方法">${this.choiceButtons('fixed-method',Object.entries(this.api.paymentLabels),method,locked)}</div>`:''}`;
     }
     click(e) {
       const b=e.target.closest('button'); if(!b || b.disabled) return;
@@ -165,18 +200,38 @@
       if(b.dataset.fixedCategory) {this.active=b.dataset.fixedCategory;this.page=0;this.render();this.form.querySelector('[data-drink-buttons]').scrollTop=0;return;}
       if(b.dataset.fixedPage) {const key={category:'categoryPage',product:'page',cart:'cartPage'}[b.dataset.fixedPage];this[key]+=Number(b.dataset.step);this.render();if(key==='page')this.form.querySelector('[data-drink-buttons]').scrollTop=0;return;}
       if(this.batch || this.status==='complete') return;
+      if(b.hasAttribute('data-fixed-target')) {
+        const target=b.dataset.fixedTarget;
+        if(target===this.currentDelivery().target) {this.deliveryExpanded=target!=='bar';this.renderDelivery();return;}
+        this.deliveryExpanded=target!=='bar';
+        this.setDelivery({target,tableNo:'',seatNo:''});return;
+      }
+      if(b.hasAttribute('data-fixed-table')) {
+        const current=this.currentDelivery(),tableNo=b.dataset.fixedTable;
+        this.deliveryExpanded=!!tableNo;
+        this.setDelivery({target:current.target,tableNo,seatNo:tableNo===current.tableNo?current.seatNo:''});return;
+      }
+      if(b.hasAttribute('data-fixed-seat')) {
+        this.setDelivery({...this.currentDelivery(),seatNo:b.dataset.fixedSeat});
+        this.deliveryExpanded=false;this.renderDelivery();return;
+      }
+      if(b.hasAttribute('data-fixed-location-toggle')) {this.deliveryExpanded=!this.deliveryExpanded;this.renderDelivery();return;}
+      if(b.hasAttribute('data-fixed-payment')) {this.form.elements.fixedPayment.value=b.dataset.fixedPayment;this.renderPayment();return;}
+      if(b.hasAttribute('data-fixed-method')) {this.form.elements.fixedMethod.value=b.dataset.fixedMethod;this.renderPayment();return;}
+      if(b.dataset.fixedLocationEntry) {this.openLocation(b.dataset.fixedLocationEntry,Number(b.dataset.cup));return;}
       const cart=this.api.cart();
       if(b.dataset.fixedItem) {
         const found=this.find(b.dataset.fixedItem); if(!found)return;
         const {item,category}=found;
-        const entry={id:crypto.randomUUID(),source:this.form.dataset.source,target:this.form.elements.fixedTarget.value,
+        const location=this.currentDelivery();
+        const entry={id:crypto.randomUUID(),source:this.form.dataset.source,target:location.target,
           drink_name:item.name,price:item.price,quantity:1,selected_options:[],fixedOptions:{},locations:[],menu_item_id:item.id,menu_category_id:category};
         // Highball taps use the explicit, existing soda option; other choices stay editable.
         if(item.subcategory_id==='highball') {const g=item.optionGroups.find(g=>g.id==='whiskey-mix'&&g.choices.includes('炭酸'));if(g){entry.fixedOptions[g.id]='炭酸';entry.selected_options=[`${g.label}: 炭酸`];}}
         const existing=cart.find(x=>x.menu_item_id===entry.menu_item_id && x.target===entry.target && x.quantity<20 && JSON.stringify(x.selected_options)===JSON.stringify(entry.selected_options));
-        const location={target:entry.target,tableNo:this.form.elements.fixedTable.value,seatNo:this.form.elements.fixedSeat.value};
-        if(existing) {existing.quantity++;existing.locations.push(location);} else {entry.locations.push(location);cart.push(entry);}
+        if(existing) {existing.quantity++;existing.locations.push({...location});} else {entry.locations.push({...location});cart.push(entry);}
         const added=existing || entry;
+        this.validationError='';
         this.undo.push(added.id);this.cartPage=Math.floor(cart.indexOf(added)/2);this.render();
         const fresh=this.form.querySelector(`[data-fixed-item="${CSS.escape(item.id)}"]`);
         fresh?.classList.add('just-added');setTimeout(()=>fresh?.classList.remove('just-added'),450);
@@ -193,20 +248,102 @@
     }
     openCustom(id) {
       const entry=this.api.cart().find(x=>x.id===id),item=this.find(entry?.menu_item_id)?.item;if(!item)return;
-      let dialog=document.getElementById('fixedCustomDialog');if(!dialog){dialog=document.createElement('dialog');dialog.id='fixedCustomDialog';dialog.className='fixed-custom-dialog';document.body.append(dialog);}
-      dialog.innerHTML=`<h2>${esc(item.name)}</h2>${item.optionGroups.map(g=>`<label>${esc(g.label)}${g.required?'（必須）':''}
-        <select data-fixed-option="${esc(g.id)}"><option value="">${g.required?'選択してください':'通常'}</option>${g.choices.map(c=>`<option ${entry.fixedOptions?.[g.id]===c?'selected':''}>${esc(c)}</option>`).join('')}</select></label>`).join('') || '<p>カスタム項目なし</p>'}
-        <button type="button" data-fixed-custom-close>注文へ戻る</button>`;
-      dialog.querySelector('[data-fixed-custom-close]').onclick=()=>{dialog.close();this.render();};
-      dialog.onchange=()=>{entry.fixedOptions={};entry.selected_options=[];dialog.querySelectorAll('select').forEach(s=>{if(s.value){const g=item.optionGroups.find(g=>g.id===s.dataset.fixedOption);entry.fixedOptions[g.id]=s.value;entry.selected_options.push(`${g.label}: ${s.value}`);}});this.renderCart();};
-      dialog.showModal();
-    }
-    change(e) {
-      if(e.target.dataset.cupField && !this.batch) {
-        const entry=this.api.cart().find(x=>x.id===e.target.dataset.entry),index=Number(e.target.dataset.cup);
-        if(entry){entry.locations[index][e.target.dataset.cupField]=e.target.value;}
+      this.customEntryId=id;
+      let dialog=document.getElementById('fixedCustomDialog');
+      if(!dialog) {
+        dialog=document.createElement('dialog');dialog.id='fixedCustomDialog';dialog.className='fixed-custom-dialog';document.body.append(dialog);
+        dialog.addEventListener('click',event=>{
+          const button=event.target.closest('button');if(!button)return;
+          if(button.hasAttribute('data-fixed-custom-close')) {dialog.close();this.renderCart();return;}
+          if(!button.hasAttribute('data-fixed-option-choice'))return;
+          const current=this.api.cart().find(x=>x.id===this.customEntryId);
+          const product=this.find(current?.menu_item_id)?.item;
+          const group=product?.optionGroups.find(g=>g.id===button.dataset.fixedOptionGroup);
+          if(!current||!group)return;
+          const choice=button.dataset.fixedOptionChoice;
+          if(choice)current.fixedOptions[group.id]=choice;else delete current.fixedOptions[group.id];
+          current.selected_options=product.optionGroups.filter(g=>current.fixedOptions[g.id]).map(g=>`${g.label}: ${current.fixedOptions[g.id]}`);
+          this.validationError='';this.renderCart();this.renderCustomDialog();
+        });
       }
-      this.updateDelivery();
+      this.renderCustomDialog();if(!dialog.open)dialog.showModal();
+    }
+    renderCustomDialog() {
+      const dialog=document.getElementById('fixedCustomDialog');
+      const entry=this.api.cart().find(x=>x.id===this.customEntryId);
+      const item=this.find(entry?.menu_item_id)?.item;if(!dialog||!entry||!item)return;
+      const scrollTop=dialog.scrollTop;
+      const missing=item.optionGroups.filter(g=>g.required&&!g.choices.includes(entry.fixedOptions[g.id]));
+      dialog.innerHTML=`<h2>${esc(item.name)}のカスタム</h2>
+        ${missing.length?`<p class="fixed-custom-missing" role="alert">必須：${esc(missing.map(g=>g.label).join('・'))}を選択してください</p>`:''}
+        ${item.optionGroups.map(group=>`<fieldset class="fixed-option-group${group.required&&!group.choices.includes(entry.fixedOptions[group.id])?' is-missing':''}">
+          <legend>${esc(group.label)} <span class="fixed-option-badge">${group.required?'必須':'任意'}</span></legend>
+          <div class="fixed-choice-grid fixed-option-grid" role="group" aria-label="${esc(group.label)}">
+            ${[...(group.required?[]:[['','通常']]),...group.choices.map(choice=>[choice,choice])].map(([value,label])=>{
+              const active=(entry.fixedOptions[group.id]||'')===value;
+              return `<button type="button" class="fixed-choice${active?' selected':''}" data-fixed-option-group="${esc(group.id)}" data-fixed-option-choice="${esc(value)}" aria-pressed="${active}"><span class="fixed-choice-check" aria-hidden="true">${active?'✓':''}</span>${esc(label)}</button>`;
+            }).join('')}
+          </div></fieldset>`).join('') || '<p>カスタム項目なし</p>'}
+        <button class="fixed-dialog-close" type="button" data-fixed-custom-close>注文内容へ戻る</button>`;
+      dialog.scrollTop=scrollTop;
+    }
+    openLocation(id,index) {
+      const entry=this.api.cart().find(x=>x.id===id);if(!entry||!entry.locations?.[index])return;
+      this.locationEdit={id,index};
+      let dialog=document.getElementById('fixedLocationDialog');
+      if(!dialog) {
+        dialog=document.createElement('dialog');dialog.id='fixedLocationDialog';dialog.className='fixed-location-dialog';document.body.append(dialog);
+        dialog.addEventListener('click',event=>{
+          const button=event.target.closest('button');if(!button)return;
+          if(button.hasAttribute('data-location-close')) {dialog.close();return;}
+          const entry=this.api.cart().find(x=>x.id===this.locationEdit?.id);
+          if(!entry)return;
+          const current=entry.locations[this.locationEdit.index];if(!current)return;
+          if(button.hasAttribute('data-location-cup')) {this.locationEdit.index=Number(button.dataset.locationCup);this.renderLocationDialog();return;}
+          if(button.hasAttribute('data-location-target')) {
+            const target=button.dataset.locationTarget;
+            if(target!==current.target)this.setCupLocation(entry,this.locationEdit.index,{target,tableNo:'',seatNo:''});
+          }
+          else if(button.hasAttribute('data-location-table')) {
+            const tableNo=button.dataset.locationTable;
+            if(tableNo!==current.tableNo)this.setCupLocation(entry,this.locationEdit.index,{...current,tableNo,seatNo:''});
+          }
+          else if(button.hasAttribute('data-location-seat')) this.setCupLocation(entry,this.locationEdit.index,{...current,seatNo:button.dataset.locationSeat});
+          else return;
+          this.renderCart();this.renderLocationDialog();
+        });
+        dialog.addEventListener('change',event=>{
+          if(!event.target.hasAttribute('data-location-seat-input'))return;
+          const entry=this.api.cart().find(x=>x.id===this.locationEdit?.id);
+          if(!entry)return;
+          this.setCupLocation(entry,this.locationEdit.index,{...entry.locations[this.locationEdit.index],seatNo:event.target.value});
+          this.renderCart();this.renderLocationDialog();
+        });
+      }
+      this.renderLocationDialog();if(!dialog.open)dialog.showModal();
+    }
+    setCupLocation(entry,index,location) {
+      const target=TARGETS[location.target]?location.target:'ring';
+      const tableNo=target==='bar'?'':location.tableNo||'';
+      entry.locations[index]={target,tableNo,seatNo:tableNo?String(location.seatNo||'').slice(0,12):''};
+      entry.target=entry.locations[0].target;
+    }
+    renderLocationDialog() {
+      const dialog=document.getElementById('fixedLocationDialog');
+      const entry=this.api.cart().find(x=>x.id===this.locationEdit?.id);
+      const index=this.locationEdit?.index,location=entry?.locations?.[index];if(!dialog||!location)return;
+      const scrollTop=dialog.scrollTop;
+      const tables=[['','指定なし'],...this.api.tables(location.target).map(value=>[value,`${value}卓`])];
+      const seats=[['','指定なし'],...this.api.seats.map(value=>[value,`${value}番`])];
+      dialog.innerHTML=`<h2>${esc(entry.drink_name)}の届け先</h2>
+        ${entry.quantity>1?`<div class="fixed-choice-grid fixed-cup-grid" role="group" aria-label="変更する杯">${Array.from({length:entry.quantity},(_,cup)=>`<button type="button" class="fixed-choice${cup===index?' selected':''}" data-location-cup="${cup}" aria-pressed="${cup===index}"><span class="fixed-choice-check" aria-hidden="true">${cup===index?'✓':''}</span>${cup+1}杯目</button>`).join('')}</div>`:''}
+        <p class="fixed-location-current">${esc(this.locationLabel(location))}</p>
+        <span class="fixed-choice-label">届け先</span><div class="fixed-choice-grid fixed-target-grid" role="group" aria-label="届け先">${this.choiceButtons('location-target',Object.entries(TARGETS),location.target)}</div>
+        ${location.target==='bar'?'':`<span class="fixed-choice-label">卓 <small>任意</small></span><div class="fixed-choice-grid fixed-table-grid" role="group" aria-label="卓">${this.choiceButtons('location-table',tables,location.tableNo)}</div>
+          ${location.tableNo?`<span class="fixed-choice-label">席 <small>任意</small></span><div class="fixed-choice-grid fixed-seat-grid" role="group" aria-label="席">${this.choiceButtons('location-seat',seats,location.seatNo)}</div>
+            <label class="fixed-free-seat">席番号を入力<input data-location-seat-input type="text" inputmode="numeric" maxlength="12" value="${esc(location.seatNo)}" placeholder="候補にない席番号"></label>`:''}`}
+        <button class="fixed-dialog-close" type="button" data-location-close>注文内容へ戻る</button>`;
+      dialog.scrollTop=scrollTop;
     }
     async send() {
       if(this.busy || this.status==='complete' || !this.api.cart().length)return;
@@ -214,14 +351,17 @@
         for(const entry of this.api.cart()) {
           const item=this.find(entry.menu_item_id)?.item;
           if(!item){this.api.notice('商品が変更されました。メニューを確認してください');return;}
-          if(item.optionGroups.some(g=>g.required && !g.choices.includes(entry.fixedOptions?.[g.id]))) {
-            this.api.notice(`${entry.drink_name}の必須カスタムを選択してください`);this.openCustom(entry.id);return;
+          const missing=item.optionGroups.find(g=>g.required && !g.choices.includes(entry.fixedOptions?.[g.id]));
+          if(missing) {
+            this.validationError=`${entry.drink_name}の「${missing.label}」を選択してください`;
+            this.api.notice(this.validationError);this.renderCart();this.openCustom(entry.id);return;
           }
         }
         const payment=this.form.elements.fixedPayment.value,method=payment==='paid'?'cash':this.form.elements.fixedMethod.value;
-        this.batch=this.api.cart().flatMap(x=>Array.from({length:x.quantity},(_,index)=>{const event=this.api.event(),location=x.locations[index],target=location.target;return {
+        this.batch=this.api.cart().flatMap(x=>Array.from({length:x.quantity},(_,index)=>{const event=this.api.event(),location=x.locations[index],target=location.target;
+          const normalized=this.api.location ? this.api.location(target,location) : location;return {
           id:crypto.randomUUID(),created_at:event.at,updated_at:event.at,source:this.form.dataset.source,drink_name:x.drink_name,quantity:1,target,
-          table_no:location.tableNo,seat_no:location.seatNo,payment_status:payment,payment_method:method,
+          table_no:normalized.tableNo,seat_no:normalized.seatNo,payment_status:payment,payment_method:method,
           notes:x.selected_options.length?`オプション: ${x.selected_options.join(' / ')}`:'',status:'ordered',
           events:[{...event,itemId:x.menu_item_id,categoryId:x.menu_category_id}],
         };}));
