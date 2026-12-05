@@ -109,7 +109,7 @@ main:has(#view-reception.active:not(.fixed-management-open)) {padding:8px max(10
 /* The delivery, payment, and send controls stay reachable in a landscape viewport. */
 .fixed-cart {overflow:hidden}
 .fixed-delivery,.fixed-payment,.fixed-cart-footer,.fixed-cart h2 {flex:none}
-.fixed-delivery {min-height:0;max-height:45%;overflow:auto;overscroll-behavior:contain}
+.fixed-delivery {min-height:0;max-height:45%;padding-top:5px;border-top:1px solid #e7e5e4;overflow:auto;overscroll-behavior:contain}
 .fixed-cart-items {flex:1;min-height:0}
 .fixed-delivery-summary {display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 8px;margin-bottom:6px;line-height:1.25}
 .fixed-delivery-summary span {font-size:12px;color:#57534e}

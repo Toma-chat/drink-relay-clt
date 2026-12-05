@@ -11,18 +11,18 @@
       this.form = form; this.api = api; this.active = 'popular'; this.page = 0;
       this.categoryPage = 0; this.cartPage = 0; this.popular = []; this.loading = false;
       this.status = ''; this.busy = false; this.batch = null; this.undo = [];
-      this.deliveryExpanded = true; this.validationError = '';
+      this.deliveryExpanded = false; this.validationError = '';
       form.classList.add('fixed-order-form');
       const destination = form.querySelector('.first-group');
       const oldActions = form.querySelector('.form-actions'); oldActions.hidden = true;
       this.panel = document.createElement('aside'); this.panel.className = 'fixed-cart';
       this.panel.setAttribute('aria-label', '現在の注文内容');
       this.panel.innerHTML = `<h2>現在の注文 <span data-fixed-count aria-live="polite">0杯</span></h2>
+        <div data-fixed-cart class="fixed-cart-items"></div><div data-fixed-cart-pages class="fixed-pages"></div>
         <section class="fixed-delivery" aria-label="次に追加する杯の届け先">
           <input name="fixedTarget" type="hidden"><input name="fixedTable" type="hidden"><input name="fixedSeat" type="hidden">
           <div data-fixed-delivery></div>
         </section>
-        <div data-fixed-cart class="fixed-cart-items"></div><div data-fixed-cart-pages class="fixed-pages"></div>
         <section class="fixed-payment" aria-label="会計">
           <input name="fixedPayment" type="hidden" value="paid"><input name="fixedMethod" type="hidden" value="cash">
           <div data-fixed-payment></div>
@@ -202,8 +202,8 @@
       if(this.batch || this.status==='complete') return;
       if(b.hasAttribute('data-fixed-target')) {
         const target=b.dataset.fixedTarget;
-        if(target===this.currentDelivery().target) {this.deliveryExpanded=target!=='bar';this.renderDelivery();return;}
-        this.deliveryExpanded=target!=='bar';
+        if(target===this.currentDelivery().target) return;
+        this.deliveryExpanded=false;
         this.setDelivery({target,tableNo:'',seatNo:''});return;
       }
       if(b.hasAttribute('data-fixed-table')) {

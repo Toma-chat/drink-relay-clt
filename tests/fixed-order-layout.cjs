@@ -31,11 +31,15 @@ const {chromium}=require(path.join(process.env.TEMP,'clt-fixed-order-test/node_m
   });
  });
  const click=selector=>page.locator(selector).first().click();
- await click('[data-fixed-target="ring"]');await click('[data-fixed-table="A"]');
+ assert.equal(await page.locator('[data-fixed-table]').count(),0,'table choices start closed');
+ await click('[data-fixed-target="ring"]');
+ assert.equal(await page.locator('[data-fixed-table]').count(),0,'target change leaves choices closed');
+ await click('[data-fixed-location-toggle]');await click('[data-fixed-table="A"]');
  const expanded=await page.evaluate(()=>({mainOverflow:document.querySelector('main').scrollHeight>document.querySelector('main').clientHeight,
   sendVisible:document.querySelector('[data-fixed-send]').getBoundingClientRect().bottom<=innerHeight}));
  assert.ok(!expanded.mainOverflow&&expanded.sendVisible,JSON.stringify(expanded));
  await click('[data-fixed-seat="3"]');
+ assert.equal(await page.locator('[data-fixed-seat]').count(),0,'seat choices close after selection');
  await click('[data-fixed-category="alcohol::beer"]');await click('[data-fixed-item="beer"]');await click('[data-fixed-item="beer2"]');
  assert.equal(await page.evaluate(()=>window.layoutCart.length),2,JSON.stringify(pageErrors));
  const measure=async(height)=>{
@@ -47,6 +51,7 @@ const {chromium}=require(path.join(process.env.TEMP,'clt-fixed-order-test/node_m
    return {viewport:[innerWidth,innerHeight],pageOverflow:document.documentElement.scrollHeight>innerHeight,
     mainOverflow:main.scrollHeight>main.clientHeight,sendVisible:rect.top>=0&&rect.bottom<=innerHeight,
     cartVisible:cartRect.top>=0&&cartRect.bottom<=innerHeight,sendHeight:rect.height,
+    orderAboveDelivery:cartItems.getBoundingClientRect().top<document.querySelector('.fixed-delivery').getBoundingClientRect().top,
     firstLocationVisible:firstLocation.getBoundingClientRect().bottom<=cartItems.getBoundingClientRect().bottom,
     heights:Object.fromEntries(['.fixed-cart','.fixed-delivery','.fixed-cart-items','.fixed-payment','.fixed-cart-footer'].map(selector=>[selector,Math.round(document.querySelector(selector).getBoundingClientRect().height)])),
     delivery:document.querySelector('.fixed-delivery-summary').textContent.trim()};
@@ -54,6 +59,7 @@ const {chromium}=require(path.join(process.env.TEMP,'clt-fixed-order-test/node_m
  };
  const full=await measure(768),short=await measure(650);
  assert.ok(!full.pageOverflow&&!full.mainOverflow&&full.sendVisible&&full.cartVisible,JSON.stringify(full));
+ assert.ok(full.orderAboveDelivery,JSON.stringify(full));
  assert.ok(!short.pageOverflow&&!short.mainOverflow&&short.sendVisible&&short.cartVisible,JSON.stringify(short));
  assert.ok(short.firstLocationVisible,JSON.stringify(short));
  assert.match(full.delivery,/リング A卓 3番席/);
