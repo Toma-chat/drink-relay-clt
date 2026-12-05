@@ -23,10 +23,6 @@
           <input name="fixedTarget" type="hidden"><input name="fixedTable" type="hidden"><input name="fixedSeat" type="hidden">
           <div data-fixed-delivery></div>
         </section>
-        <section class="fixed-payment" aria-label="会計">
-          <input name="fixedPayment" type="hidden" value="paid"><input name="fixedMethod" type="hidden" value="cash">
-          <div data-fixed-payment></div>
-        </section>
         <div class="fixed-cart-footer">
           <div class="fixed-total" data-fixed-total>合計 ${yen(0)}</div>
           <p data-fixed-status role="status" aria-live="polite"></p>
@@ -147,7 +143,7 @@
       this.panel.querySelector('[data-fixed-undo]').disabled=!this.undo.length || !!this.batch;
       this.panel.dataset.state=this.status;
       this.panel.querySelector('[data-fixed-status]').textContent=this.status==='failed'?'送信結果を確認できません。同じ注文を再送信できます（重複しません）。':this.status==='complete'?'送信しました':this.busy?'送信中…':this.validationError;
-      this.renderDelivery(); this.renderPayment();
+      this.renderDelivery();
     }
     locationLabel(location) {
       const target=TARGETS[location.target] || TARGETS.ring;
@@ -181,12 +177,6 @@
             ${location.tableNo?`<span class="fixed-choice-label">席 <small>任意</small></span>
               <div class="fixed-choice-grid fixed-seat-grid" role="group" aria-label="席">${this.choiceButtons('fixed-seat',seatChoices,location.seatNo,locked)}</div>`:''}</div>`:''}`}`;
     }
-    renderPayment() {
-      const payment=this.form.elements.fixedPayment.value,method=this.form.elements.fixedMethod.value,locked=!!this.batch;
-      this.panel.querySelector('[data-fixed-payment]').innerHTML=`<span class="fixed-choice-label">会計</span>
-        <div class="fixed-choice-grid fixed-payment-grid" role="group" aria-label="会計">${this.choiceButtons('fixed-payment',[['paid','徴収済み'],['uncollected','未徴収']],payment,locked)}</div>
-        ${payment==='uncollected'?`<span class="fixed-choice-label">支払方法</span><div class="fixed-choice-grid fixed-method-grid" role="group" aria-label="支払方法">${this.choiceButtons('fixed-method',Object.entries(this.api.paymentLabels),method,locked)}</div>`:''}`;
-    }
     click(e) {
       const b=e.target.closest('button'); if(!b || b.disabled) return;
       if(b.dataset.fixedScreen) {
@@ -216,8 +206,6 @@
         this.deliveryExpanded=false;this.renderDelivery();return;
       }
       if(b.hasAttribute('data-fixed-location-toggle')) {this.deliveryExpanded=!this.deliveryExpanded;this.renderDelivery();return;}
-      if(b.hasAttribute('data-fixed-payment')) {this.form.elements.fixedPayment.value=b.dataset.fixedPayment;this.renderPayment();return;}
-      if(b.hasAttribute('data-fixed-method')) {this.form.elements.fixedMethod.value=b.dataset.fixedMethod;this.renderPayment();return;}
       if(b.dataset.fixedLocationEntry) {this.openLocation(b.dataset.fixedLocationEntry,Number(b.dataset.cup));return;}
       const cart=this.api.cart();
       if(b.dataset.fixedItem) {
@@ -357,11 +345,10 @@
             this.api.notice(this.validationError);this.renderCart();this.openCustom(entry.id);return;
           }
         }
-        const payment=this.form.elements.fixedPayment.value,method=payment==='paid'?'cash':this.form.elements.fixedMethod.value;
         this.batch=this.api.cart().flatMap(x=>Array.from({length:x.quantity},(_,index)=>{const event=this.api.event(),location=x.locations[index],target=location.target;
           const normalized=this.api.location ? this.api.location(target,location) : location;return {
           id:crypto.randomUUID(),created_at:event.at,updated_at:event.at,source:this.form.dataset.source,drink_name:x.drink_name,quantity:1,target,
-          table_no:normalized.tableNo,seat_no:normalized.seatNo,payment_status:payment,payment_method:method,
+          table_no:normalized.tableNo,seat_no:normalized.seatNo,payment_status:'paid',payment_method:'cash',
           notes:x.selected_options.length?`オプション: ${x.selected_options.join(' / ')}`:'',status:'ordered',
           events:[{...event,itemId:x.menu_item_id,categoryId:x.menu_category_id}],
         };}));

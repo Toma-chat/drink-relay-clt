@@ -30,6 +30,7 @@ const {chromium}=require(path.join(process.env.TEMP,'clt-fixed-order-test/node_m
    notice:()=>{},event:()=>({type:'ordered',at:new Date().toISOString()}),send:async()=>true
   });
  });
+ assert.equal(await page.locator('.fixed-payment').count(),0,'payment controls are removed');
  const click=selector=>page.locator(selector).first().click();
  assert.equal(await page.locator('[data-fixed-table]').count(),0,'table choices start closed');
  await click('[data-fixed-target="ring"]');
@@ -53,7 +54,7 @@ const {chromium}=require(path.join(process.env.TEMP,'clt-fixed-order-test/node_m
     cartVisible:cartRect.top>=0&&cartRect.bottom<=innerHeight,sendHeight:rect.height,
     orderAboveDelivery:cartItems.getBoundingClientRect().top<document.querySelector('.fixed-delivery').getBoundingClientRect().top,
     firstLocationVisible:firstLocation.getBoundingClientRect().bottom<=cartItems.getBoundingClientRect().bottom,
-    heights:Object.fromEntries(['.fixed-cart','.fixed-delivery','.fixed-cart-items','.fixed-payment','.fixed-cart-footer'].map(selector=>[selector,Math.round(document.querySelector(selector).getBoundingClientRect().height)])),
+    heights:Object.fromEntries(['.fixed-cart','.fixed-delivery','.fixed-cart-items','.fixed-cart-footer'].map(selector=>[selector,Math.round(document.querySelector(selector).getBoundingClientRect().height)])),
     delivery:document.querySelector('.fixed-delivery-summary').textContent.trim()};
   });
  };
@@ -63,9 +64,6 @@ const {chromium}=require(path.join(process.env.TEMP,'clt-fixed-order-test/node_m
  assert.ok(!short.pageOverflow&&!short.mainOverflow&&short.sendVisible&&short.cartVisible,JSON.stringify(short));
  assert.ok(short.firstLocationVisible,JSON.stringify(short));
  assert.match(full.delivery,/リング A卓 3番席/);
- await click('[data-fixed-payment="uncollected"]');
- const uncollected=await measure(650);
- assert.ok(!uncollected.mainOverflow&&uncollected.sendVisible&&uncollected.firstLocationVisible,JSON.stringify(uncollected));
  await page.screenshot({path:path.join(process.env.TEMP,'clt-fixed-order-landscape.png')});
  await page.setViewportSize({width:390,height:844});
  const mobile=await page.evaluate(()=>({
@@ -78,5 +76,5 @@ const {chromium}=require(path.join(process.env.TEMP,'clt-fixed-order-test/node_m
  const mobileCart=await page.evaluate(()=>({cart:getComputedStyle(document.querySelector('.fixed-cart')).display,picker:getComputedStyle(document.querySelector('.fixed-picker')).display}));
  assert.notEqual(mobileCart.cart,'none');assert.equal(mobileCart.picker,'none');
  await browser.close();
- console.log('PASS layout',JSON.stringify({expanded,full,short,uncollected,mobile,mobileCart}));
+ console.log('PASS layout',JSON.stringify({expanded,full,short,mobile,mobileCart}));
 })().catch(error=>{console.error(error);process.exitCode=1});
