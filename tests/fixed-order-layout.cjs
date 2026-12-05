@@ -22,7 +22,7 @@ const {chromium}=require(path.join(process.env.TEMP,'clt-fixed-order-test/node_m
    {id:'beer2',name:'コロナビール',price:800,subcategory_id:'beer',optionGroups:[]}]}];
   const cart=[];
   window.layoutCart=cart;
-  new window.DrinkFixedOrder(document.querySelector('form'),{
+  window.layoutUi=new window.DrinkFixedOrder(document.querySelector('form'),{
    menu:()=>menu,cart:()=>cart,clear:()=>cart.splice(0),client:()=>null,store:'demo',
    tables:()=>['A','B','C','D','E','F','G'],seats:['1','2','3','4','5','6','7','8','9'],
    location:(target,location)=>target==='bar'?{tableNo:'',seatNo:''}:location,
@@ -41,6 +41,22 @@ const {chromium}=require(path.join(process.env.TEMP,'clt-fixed-order-test/node_m
  assert.ok(!expanded.mainOverflow&&expanded.sendVisible,JSON.stringify(expanded));
  await click('[data-fixed-seat="3"]');
  assert.equal(await page.locator('[data-fixed-seat]').count(),0,'seat choices close after selection');
+ await page.evaluate(()=>{
+  window.layoutUi.rememberLocations([
+   {target:'ring',table_no:'A',seat_no:'3'},
+   {target:'casino',table_no:'B',seat_no:'2'},
+   {target:'tournament',table_no:'C',seat_no:'1'}
+  ]);
+  window.layoutUi.renderDelivery();
+ });
+ assert.equal(await page.locator('[data-fixed-recent]').count(),3);
+ await click('[data-fixed-location-toggle]');
+ const expandedWithRecent=await page.evaluate(()=>({
+  mainOverflow:document.querySelector('main').scrollHeight>document.querySelector('main').clientHeight,
+  sendVisible:document.querySelector('[data-fixed-send]').getBoundingClientRect().bottom<=innerHeight
+ }));
+ assert.ok(!expandedWithRecent.mainOverflow&&expandedWithRecent.sendVisible,JSON.stringify(expandedWithRecent));
+ await click('[data-fixed-location-toggle]');
  await click('[data-fixed-category="alcohol::beer"]');await click('[data-fixed-item="beer"]');await click('[data-fixed-item="beer2"]');
  assert.equal(await page.evaluate(()=>window.layoutCart.length),2,JSON.stringify(pageErrors));
  const measure=async(height)=>{
@@ -76,5 +92,5 @@ const {chromium}=require(path.join(process.env.TEMP,'clt-fixed-order-test/node_m
  const mobileCart=await page.evaluate(()=>({cart:getComputedStyle(document.querySelector('.fixed-cart')).display,picker:getComputedStyle(document.querySelector('.fixed-picker')).display}));
  assert.notEqual(mobileCart.cart,'none');assert.equal(mobileCart.picker,'none');
  await browser.close();
- console.log('PASS layout',JSON.stringify({expanded,full,short,mobile,mobileCart}));
+ console.log('PASS layout',JSON.stringify({expanded,expandedWithRecent,full,short,mobile,mobileCart}));
 })().catch(error=>{console.error(error);process.exitCode=1});

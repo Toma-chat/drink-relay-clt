@@ -66,7 +66,16 @@ const tick=()=>new Promise(r=>setTimeout(r,30));
  assert.ok(batches[0].some(x=>x.target==='casino'&&x.table_no==='B'&&x.seat_no==='2'));
  assert.ok(batches[0].every(x=>x.payment_status==='paid'&&x.payment_method==='cash'));
  release();await sending;assert.equal(cart.length,0);
- ui.status='';ui.render();item('beer');fail=true;
+ assert.deepEqual(plain(ui.recentLocations),[
+  {target:'ring',tableNo:'A',seatNo:''},
+  {target:'casino',tableNo:'B',seatNo:'2'},
+  {target:'ring',tableNo:'A',seatNo:'3'}
+ ],'successful deliveries become recent shortcuts');
+ assert.equal(form.querySelectorAll('[data-fixed-recent]').length,3);
+ assert.deepEqual(JSON.parse(w.localStorage.getItem(ui.recentKey)),plain(ui.recentLocations),'recent seats persist on this terminal');
+ ui.status='';ui.render();click('[data-fixed-recent="0"]');
+ assert.deepEqual(plain(ui.currentDelivery()),{target:'ring',tableNo:'A',seatNo:''},'recent seat selects in one tap');
+ item('beer');fail=true;
  const failed=ui.send();await tick();release();await failed;assert.equal(ui.status,'failed');
  const ids=ui.batch.map(x=>x.id);item('beer');assert.equal(cart.length,1);
  fail=false;const retry=ui.send();await tick();assert.deepEqual(ui.batch.map(x=>x.id),ids);
@@ -80,11 +89,13 @@ const tick=()=>new Promise(r=>setTimeout(r,30));
  cart=[];ui.undo=[];ui.render();click('[data-fixed-target="ring"]');click('[data-fixed-location-toggle]');click('[data-fixed-table="A"]');click('[data-fixed-seat="3"]');
  click('[data-fixed-category="alcohol::beer"]');item('beer');item('beer');
  assert.equal(cart[0].quantity,2);
+ click('[data-fixed-recent="0"]');
+ assert.deepEqual(plain(cart[0].locations),[{target:'ring',tableNo:'A',seatNo:'3'},{target:'ring',tableNo:'A',seatNo:'3'}],'shortcut affects new cups only');
  assert.equal(form.querySelectorAll('[data-fixed-location-entry]').length,1,'same delivery has a compact summary');
  click('[data-fixed-location-entry]');click('#fixedLocationDialog [data-location-cup="1"]');
  click('#fixedLocationDialog [data-location-target="casino"]');click('#fixedLocationDialog [data-location-table="B"]');click('#fixedLocationDialog [data-location-seat="4"]');
  assert.deepEqual(plain(cart[0].locations),[{target:'ring',tableNo:'A',seatNo:'3'},{target:'casino',tableNo:'B',seatNo:'4'}]);
  assert.equal(form.querySelectorAll('[data-fixed-location-entry]').length,2,'different destinations show each cup');
  dom.window.close();
- console.log('PASS fixed UI: delivery, per-cup edit, quantity, undo, optional/free seat, no payment controls, custom, highball, mobile, duplicate guard, retry');
+ console.log('PASS fixed UI: recent seat shortcuts, delivery, per-cup edit, quantity, undo, optional/free seat, no payment controls, custom, highball, mobile, duplicate guard, retry');
 })().catch(e=>{console.error(e);process.exitCode=1});

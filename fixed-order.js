@@ -4,6 +4,7 @@
   const yen = n => `¥${Number(n || 0).toLocaleString('ja-JP')}`;
   const PAGE_SIZE = 10;
   const JUICE_PAGE_SIZE = 15;
+  const RECENT_LOCATION_LIMIT = 3;
   const AUTO_OPEN_CUSTOM_ITEM_IDS = new Set(['item-1783049570152']);
   const TARGETS = {ring:'リング',tournament:'トナメ',casino:'カジノ',bar:'バー'};
   class FixedOrder {
@@ -12,6 +13,8 @@
       this.categoryPage = 0; this.cartPage = 0; this.popular = []; this.loading = false;
       this.status = ''; this.busy = false; this.batch = null; this.undo = [];
       this.deliveryExpanded = false; this.validationError = '';
+      this.recentKey = `fixed-order-recent-locations:${api.store || 'default'}`;
+      this.recentLocations = this.loadRecentLocations();
       form.classList.add('fixed-order-form');
       const destination = form.querySelector('.first-group');
       const oldActions = form.querySelector('.form-actions'); oldActions.hidden = true;
@@ -149,8 +152,31 @@
       const target=TARGETS[location.target] || TARGETS.ring;
       return location.target==='bar' ? target : `${target} ${location.tableNo?`${location.tableNo}卓`:'卓指定なし'} ${location.seatNo?`${location.seatNo}番席`:'席指定なし'}`;
     }
+    recentLabel(location) {
+      return `${TARGETS[location.target]} ${location.tableNo}卓${location.seatNo?` ${location.seatNo}番`:''}`;
+    }
     currentDelivery() {
       return {target:this.form.elements.fixedTarget.value,tableNo:this.form.elements.fixedTable.value,seatNo:this.form.elements.fixedSeat.value};
+    }
+    validRecentLocation(location) {
+      return location && Object.prototype.hasOwnProperty.call(TARGETS,location.target) &&
+        typeof location.tableNo==='string' && this.api.tables(location.target).includes(location.tableNo) &&
+        typeof location.seatNo==='string' && location.seatNo.length<=12;
+    }
+    loadRecentLocations() {
+      try {
+        const saved=JSON.parse(localStorage.getItem(this.recentKey) || '[]');
+        return Array.isArray(saved) ? saved.filter(location=>this.validRecentLocation(location)).slice(0,RECENT_LOCATION_LIMIT) : [];
+      } catch {return [];}
+    }
+    rememberLocations(orders) {
+      const added=orders.slice().reverse().map(order=>({target:order.target,tableNo:order.table_no || '',seatNo:order.seat_no || ''}))
+        .filter(location=>this.validRecentLocation(location));
+      const combined=[...added,...this.recentLocations];
+      this.recentLocations=combined.filter((location,index)=>combined.findIndex(other=>
+        other.target===location.target && other.tableNo===location.tableNo && other.seatNo===location.seatNo)===index)
+        .slice(0,RECENT_LOCATION_LIMIT);
+      try {localStorage.setItem(this.recentKey,JSON.stringify(this.recentLocations));} catch {}
     }
     setDelivery(location) {
       this.form.elements.fixedTarget.value=location.target;
@@ -166,11 +192,13 @@
     }
     renderDelivery() {
       const location=this.currentDelivery(),target=location.target,locked=!!this.batch;
+      const recentIndex=this.recentLocations.findIndex(recent=>recent.target===location.target && recent.tableNo===location.tableNo && recent.seatNo===location.seatNo);
       const tables=this.api.tables(target);
       const tableChoices=[['','指定なし'],...tables.map(value=>[value,`${value}卓`])];
       const seatChoices=[['','指定なし'],...this.api.seats.map(value=>[value,`${value}番`])];
       this.panel.querySelector('[data-fixed-delivery]').innerHTML=`<div class="fixed-delivery-summary"><span>次に追加する杯の届け先</span><strong>${esc(this.locationLabel(location))}</strong></div>
         <div class="fixed-choice-grid fixed-target-grid" role="group" aria-label="届け先">${this.choiceButtons('fixed-target',Object.entries(TARGETS),target,locked)}</div>
+        ${this.recentLocations.length?`<span class="fixed-choice-label">最近の届け先</span><div class="fixed-choice-grid fixed-recent-grid" role="group" aria-label="最近の届け先">${this.choiceButtons('fixed-recent',this.recentLocations.map((recent,index)=>[String(index),this.recentLabel(recent)]),String(recentIndex),locked)}</div>`:''}
         ${target==='bar'?'':`<button type="button" class="fixed-location-toggle" data-fixed-location-toggle aria-expanded="${this.deliveryExpanded}" ${locked?'disabled':''}>${this.deliveryExpanded?'卓・席の候補を閉じる':'卓・席を変更'}</button>
           ${this.deliveryExpanded?`<div class="fixed-delivery-choices"><span class="fixed-choice-label">卓 <small>任意</small></span>
             <div class="fixed-choice-grid fixed-table-grid" role="group" aria-label="卓">${this.choiceButtons('fixed-table',tableChoices,location.tableNo,locked)}</div>
@@ -190,6 +218,10 @@
       if(b.dataset.fixedCategory) {this.active=b.dataset.fixedCategory;this.page=0;this.render();this.form.querySelector('[data-drink-buttons]').scrollTop=0;return;}
       if(b.dataset.fixedPage) {const key={category:'categoryPage',product:'page',cart:'cartPage'}[b.dataset.fixedPage];this[key]+=Number(b.dataset.step);this.render();if(key==='page')this.form.querySelector('[data-drink-buttons]').scrollTop=0;return;}
       if(this.batch || this.status==='complete') return;
+      if(b.hasAttribute('data-fixed-recent')) {
+        const recent=this.recentLocations[Number(b.dataset.fixedRecent)];
+        if(recent){this.deliveryExpanded=false;this.setDelivery(recent);}return;
+      }
       if(b.hasAttribute('data-fixed-target')) {
         const target=b.dataset.fixedTarget;
         if(target===this.currentDelivery().target) return;
@@ -355,7 +387,7 @@
       }
       this.busy=true;this.status='sending';this.render();
       try {
-        await this.api.send(this.batch);this.api.clear();this.undo=[];this.batch=null;this.status='complete';this.refreshPopular();
+        await this.api.send(this.batch);this.rememberLocations(this.batch);this.api.clear();this.undo=[];this.batch=null;this.status='complete';this.refreshPopular();
         setTimeout(()=>{this.status='';this.render();},1800);
       } catch(error) {console.error(error);this.status='failed';}
       finally {this.busy=false;this.render();}
